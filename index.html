@@ -1463,5 +1463,8 @@ async function boot(){
 const TRIAL = (()=>{ try{ return JSON.parse(document.getElementById('trialCfg')?.textContent||'null'); }catch(e){ return null; } })();
 if(TRIAL) gate().then(async()=>{ showBusy('טוען את הפרויקטים…',0); await new Promise(r=>setTimeout(r,20)); try{ await boot(); } finally{ hideBusy(); } }); else boot();
 </script>
+
+<p style="text-align:center;color:#8a96a3;font-size:12px;margin:14px 0 10px">האתר אוסף נתוני שימוש (סוג מכשיר ומיקום משוער), בלי שמות משתמשים.</p>
+<script src="https://tiktiny.github.io/tiktin-tools/track.js" defer></script>
 </body>
 </html>
