@@ -512,7 +512,7 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
 <script id="trialCfg" type="application/json">{"users": ["ערבה", "ליטל", "שרית", "חגית", "יובל", "אמיר", "נדב", "לירז", "אורטל", "מורן", "קובי", "שלי"]}</script>
 <script>
 /* ================= CONFIG ================= */
-const VERSION = '0.35';
+const VERSION = '0.36';
 const VERSION_DATE = '02.12.2026';
 /* תקופת הרצה: נתונים כספיים מושבתים לכל המשתמשים (גם הנהלה וכספים) */
 const FIN_OFF = true;
@@ -1080,16 +1080,18 @@ async function renderDaily(){
   const row=c=>'<tr>'+[0,1,2,3].map(i=>`<td class="${typeof c[i]==='number'?'num':''}">${esc(c[i]??'')}</td>`).join('')+'</tr>';
   const none='<tr><td colspan="4" class="muted">אין</td></tr>';
   const L=a=>a||[]; const hv=L(r.hv_by_user).slice().sort((a,b)=>b.hours-a.hours); const th=hv.reduce((s,x)=>s+(+x.hours||0),0);
+  const mh=L(r.mh_by_user).slice().sort((a,b)=>b.hours-a.hours); const tm=mh.reduce((s,x)=>s+(+x.hours||0),0);
   let h='<tbody>';
-  h+=sec('סנכרון לילי (חצות)',['שעה','מקור','מצב','רשומות'])+(L(r.sync).map(x=>row([x.at,/^harvest/.test(x.note)?'הרבסט':'מאסטר פלאן',x.ok?'בוצע ✓':'נכשל ✗',+x.rows||0])).join('')||'<tr><td colspan="4"><b>הסנכרון לא רץ בתקופה הזו</b></td></tr>');
+  h+=sec('סנכרון לילי (חצות)',['שעה','מקור','מצב','רשומות'])+(L(r.sync).map(x=>row([x.at,/^harvest/.test(x.note)?'הרבסט':/^master hours/.test(x.note)?'מאסטר פלאן – שעות':'מאסטר פלאן',x.ok?'בוצע ✓':'נכשל ✗',+x.rows||0])).join('')||'<tr><td colspan="4"><b>הסנכרון לא רץ בתקופה הזו</b></td></tr>');
   h+=sec(`פרויקטים חדשים במאסטר פלאן (${L(r.mp_new).length}) · עודכנו ${r.mp_updated_count||0} · נסגרו ${L(r.mp_closed).length}`,['מספר','שם','לקוח','מהנדס'])+(L(r.mp_new).map(x=>row([x.iso,x.name,x.client,x.engineer])).join('')||none);
   if(L(r.mp_closed).length) h+=sec('פרויקטים שנסגרו במאסטר פלאן',['מספר','שם','',''])+L(r.mp_closed).map(x=>row([x.iso,x.name])).join('');
   h+=sec(`פרויקטים חדשים בהרבסט (${L(r.hv_new_projects).length})`,['קוד','שם','לקוח',''])+(L(r.hv_new_projects).map(x=>row([x.code,x.name,x.client])).join('')||none);
   h+=sec(`שעות בהרבסט – ${hv.length} עובדים · ${th.toFixed(2)} שעות`,['עובד','רישומים','שעות','פרויקטים'])+(hv.map(x=>row([x.user,+x.entries,+(+x.hours).toFixed(2),x.projects])).join('')||none);
+  h+=sec(`שעות במאסטר פלאן – ${mh.length} עובדים · ${tm.toFixed(2)} שעות`,['עובד','רישומים','שעות','פרויקטים'])+(mh.map(x=>row([x.user,+x.entries,+(+x.hours).toFixed(2),x.projects])).join('')||none);
   if(L(r.hv_late).length) h+=sec('הזינו באיחור (לתאריכים קודמים)',['עובד','רישומים','שעות','לתאריכים'])+L(r.hv_late).map(x=>row([x.user,+x.entries,+(+x.hours).toFixed(2),x.dates])).join('');
-  h+=sec(`לא הזינו שעות בתקופה (${L(r.hv_missing).length})`,null)+(L(r.hv_missing).length?`<tr><td colspan="4">${esc(L(r.hv_missing).join(', '))}</td></tr>`:none);
+  h+=sec(`לא הזינו שעות בתקופה – לא בהרבסט ולא במאסטר (${L(r.hv_missing).length})`,null)+(L(r.hv_missing).length?`<tr><td colspan="4">${esc(L(r.hv_missing).join(', '))}</td></tr>`:none);
   T.innerHTML=h+'</tbody>';
-  $('#rTotal').textContent=`דוח יומי ${r.from}${r.to!==r.from?' – '+r.to:''} · ${th.toFixed(2)} שעות · ${L(r.mp_new).length+L(r.hv_new_projects).length} פרויקטים חדשים`;
+  $('#rTotal').textContent=`דוח יומי ${r.from}${r.to!==r.from?' – '+r.to:''} · ${(th+tm).toFixed(2)} שעות (הרבסט ${th.toFixed(2)} · מאסטר ${tm.toFixed(2)}) · ${L(r.mp_new).length+L(r.hv_new_projects).length} פרויקטים חדשים`;
 }
 ['#rType','#rFrom','#rTo'].forEach(x=>$(x).addEventListener('change',renderReport));
 function renderReport(){
