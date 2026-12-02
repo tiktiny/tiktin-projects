@@ -512,8 +512,8 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
 <script id="trialCfg" type="application/json">{"users": ["ערבה", "ליטל", "שרית", "חגית", "יובל", "אמיר", "נדב", "לירז", "אורטל", "מורן", "קובי", "שלי"]}</script>
 <script>
 /* ================= CONFIG ================= */
-const VERSION = '0.34';
-const VERSION_DATE = '13.11.2026';
+const VERSION = '0.35';
+const VERSION_DATE = '02.12.2026';
 /* תקופת הרצה: נתונים כספיים מושבתים לכל המשתמשים (גם הנהלה וכספים) */
 const FIN_OFF = true;
 const SUPABASE_URL = 'https://wiwdszhdjnzyrbxxakbm.supabase.co';
@@ -1272,30 +1272,37 @@ async function gateDecrypt(E,k64){
   const el=document.createElement('script'); el.id='demoData'; el.type='application/json'; el.textContent=txt; document.body.appendChild(el);
 }
 /* מטמון מקומי של הקובץ המוצפן – כדי שהפתיחה תהיה מהירה ולא יורדים הנתונים בכל פעם */
-async function cacheGet(){ try{ const c=await caches.open('tp-data'); const r=await c.match('./__data'); if(!r) return null; return {ver:r.headers.get('x-ver'), text:await r.text()}; }catch(e){ return null; } }
-async function cachePut(ver,text){ try{ const c=await caches.open('tp-data'); await c.put('./__data',new Response(text,{headers:{'x-ver':ver}})); }catch(e){} }
+async function cacheGet(key='./__data'){ try{ const c=await caches.open('tp-data'); const r=await c.match(key); if(!r) return null; return {ver:r.headers.get('x-ver'), text:await r.text()}; }catch(e){ return null; } }
+async function cachePut(ver,text,key='./__data'){ try{ const c=await caches.open('tp-data'); await c.put(key,new Response(text,{headers:{'x-ver':ver}})); }catch(e){} }
+/* שעות ממאסטר פלאן – חבילה נפרדת עם גרסה משלה; יורדת רק כשהשתנתה */
+const MHK='./__mh';
+const haveOf=(c,m)=>(c?.ver||'')+'|'+(m?.ver||'');
+function mhApply(res,mhc){
+  let t=res.mh; if(t!=null){ if(res.mhv) cachePut(res.mhv,t,MHK); } else if(res.mhv && mhc && mhc.ver===res.mhv) t=mhc.text;
+  if(!t) return null; try{ return JSON.parse(t); }catch(e){ return null; }
+}
 const UA=()=>navigator.userAgent.slice(0,300);
 const lsGet=()=>{ try{ return JSON.parse(localStorage.getItem('tp_auth')||'null'); }catch(e){ return null; } };
 const lsSet=v=>{ try{ localStorage.setItem('tp_auth',JSON.stringify(v)); }catch(e){} };
-async function gateApply(n,res,cached){
+async function gateApply(n,res,cached,mhc){
   if(res.error){ const e=new Error(res.error); e.status=400; throw e; }
   if(!res.ver) return {nodata:true};
   let text=res.data; if(text==null){ text=cached.text; } else cachePut(res.ver,text);
   await gateDecrypt(JSON.parse(text),res.k);
-  const i=TRIAL.users.indexOf(n); GATE={user:n,role:res.r,idx:i<0?0:i,sw:!!res.sw,adm:!!res.adm,arch:res.arch||[],tok:res.token||null,mp:res.mp||[],hv:res.hv||[],hu:res.hu||[],syncAt:res.syncAt||null};
+  const i=TRIAL.users.indexOf(n); GATE={user:n,role:res.r,idx:i<0?0:i,sw:!!res.sw,adm:!!res.adm,arch:res.arch||[],tok:res.token||null,mp:res.mp||[],hv:res.hv||[],hu:res.hu||[],syncAt:res.syncAt||null,mh:mhApply(res,mhc),mhAt:res.mhAt||null};
   return {ok:true};
 }
 async function gateOpen(n,pw,remember){
-  const cached=await cacheGet();
-  const res=await rpc('demo_open',{p_user:n,p_pw:pw,p_ua:UA(),p_have:cached?.ver||null,p_remember:!!remember});
-  const r=await gateApply(n,res,cached);
+  const cached=await cacheGet(), mhc=await cacheGet(MHK);
+  const res=await rpc('demo_open',{p_user:n,p_pw:pw,p_ua:UA(),p_have:haveOf(cached,mhc),p_remember:!!remember});
+  const r=await gateApply(n,res,cached,mhc);
   if(r.ok) lsSet(remember&&res.token?{n,t:res.token,exp:res.exp}:{n});
   return r;
 }
 async function gateResume(m){
-  const cached=await cacheGet();
-  const res=await rpc('demo_resume',{p_token:m.t,p_ua:UA(),p_have:cached?.ver||null});
-  const r=await gateApply(res.n||m.n,res,cached); if(r.ok) GATE.tok=m.t; return r;
+  const cached=await cacheGet(), mhc=await cacheGet(MHK);
+  const res=await rpc('demo_resume',{p_token:m.t,p_ua:UA(),p_have:haveOf(cached,mhc)});
+  const r=await gateApply(res.n||m.n,res,cached,mhc); if(r.ok) GATE.tok=m.t; return r;
 }
 async function gateUpload(n,pw,file){
   const text=await file.text(); const E=JSON.parse(text); if(!E.ct||!E.iv) throw new Error('קובץ לא תקין');
@@ -1417,14 +1424,33 @@ function mergeSync(){
     if(p.id>=1000000 && /ארכיון/.test(p.iso_number)) p._arch=true;
     delete p._s;
   });
+  /* שעות: הרבסט + מאסטר פלאן. כל עובד מדווח רק באחת מהן – מחברים את שתיהן.
+     עובד או פרויקט שלא מוכרים – נוספים אוטומטית (ולא נזרקים בשקט) */
+  const norm=s=>String(s||'').replace(/^מהנדס(ת)?\s+/,'').replace(/\s+/g,' ').trim();
+  const stIx=new Map(); S.staff.forEach(s=>{ const k=norm(s.full_name); if(k&&!stIx.has(k)) stIx.set(k,s.id); });
+  let newSt=0, newPr=0;
+  const sidOf=name=>{ const k=norm(name); if(!k) return null; let id=stIx.get(k); if(id) return id;
+    const w=k.split(' '); if(w.length===2){ id=stIx.get(w[1]+' '+w[0]); if(id){ stIx.set(k,id); return id; } }
+    const s={id:980000+(++newSt),full_name:k,email:'',active:false}; S.staff.push(s); stIx.set(k,s.id); return s.id; };
+  const projOf=(code,name)=>{ const key=String(code||'').trim(); if(!key) return null; let p=byIso.get(key); if(p) return p;
+    p={id:3000000+(++newPr),iso_number:key,name:name||('פרויקט '+key),client_id:null,status:'גמר',responsible_engineer_id:null,project_type:'',orig_status:'',_arch:true};
+    S.projects.push(p); byIso.set(key,p); return p; };
   const idx=new Map(S.entries.map((e,i)=>[e.id,i]));
+  const put=(e,p,sid)=>{ if(idx.has(e.id)) S.entries[idx.get(e.id)]=e; else { idx.set(e.id,S.entries.length); S.entries.push(e); }
+    let t=S.team.get(p.id); if(!t) S.team.set(p.id,t=new Set()); t.add(sid); };
+  let skip=0;
   (GATE.hv||[]).forEach(([id,date,uname,code,hours,st,en,notes])=>{
-    const p=byIso.get(String(code||'').trim()); const sid=S.staff.find(s=>s.full_name===uname)?.id; if(!p||!sid) return;
-    const e={id,work_date:String(date).slice(0,10),staff_id:sid,project_id:p.id,hours:+hours,start_time:st||'',end_time:en||'',notes:notes||''};
-    if(idx.has(id)) S.entries[idx.get(id)]=e; else { idx.set(id,S.entries.length); S.entries.push(e); } he++;
-    let t=S.team.get(p.id); if(!t) S.team.set(p.id,t=new Set()); t.add(sid);
+    const p=projOf(code); const sid=sidOf(uname); if(!p||!sid){ skip++; return; }
+    put({id,work_date:String(date).slice(0,10),staff_id:sid,project_id:p.id,hours:+hours,start_time:st||'',end_time:en||'',notes:notes||'',src:'hv'},p,sid); he++;
   });
-  GATE.syncInfo={added,upd,he};
+  let hm=0; const M=GATE.mh;
+  if(M&&M.r){ const pn=new Map((M.p||[]).map(([c,n])=>[String(c).trim(),n]));
+    M.r.forEach(([id,date,ei,code,hours,st,en,notes])=>{
+      const p=projOf(code,pn.get(String(code||'').trim())); const sid=sidOf(M.e[ei]); if(!p||!sid){ skip++; return; }
+      put({id:7000000000+id,work_date:String(date).slice(0,10),staff_id:sid,project_id:p.id,hours:+hours,start_time:st||'',end_time:en||'',notes:notes||'',src:'mp'},p,sid); hm++;
+    }); }
+  if(newSt||newPr) IX.s=new Map(S.staff.map(s=>[s.id,s]));
+  GATE.syncInfo={added,upd,he,hm,newSt,newPr,skip};
 }
 
 async function boot(){
@@ -1433,7 +1459,7 @@ async function boot(){
     const tB=performance.now();
     DB=demoDB; await DB.load(); $('#demoBar').classList.remove('hide');
     if(REAL!==false && GATE){ mergeSync(); /* קודם הסנכרון, ואז השינויים המקומיים – כך מה שהמשתמש הוסיף או שינה גובר */ localize(DB); const AS=new Set(GATE.arch); S.projects.forEach(p=>p.archived=AS.has(p.id)||!!p._arch);
-      $('#demoBar').firstElementChild.nextSibling.textContent=` – נתונים אמיתיים מהרבסט וממאסטר פלאן (${GATE.syncAt?'מתעדכן כל לילה, עדכון אחרון '+new Date(GATE.syncAt).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'נכון ל-05.11.2026'}) · ללא נתונים כספיים · מה שמוסיפים או משנים נשמר רק במחשב הזה ולא בשרת · `; $('#demoRole').value=me.role; $('#demoRole').classList.toggle('hide',!GATE.sw); $('#demoRole').previousElementSibling.classList.toggle('hide',!GATE.sw);
+      $('#demoBar').firstElementChild.nextSibling.textContent=` – נתונים אמיתיים מהרבסט וממאסטר פלאן – שעות משתיהן (${GATE.syncAt?'מתעדכן כל לילה, עדכון אחרון '+new Date(GATE.syncAt).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'נכון ל-05.11.2026'}) · ללא נתונים כספיים · מה שמוסיפים או משנים נשמר רק במחשב הזה ולא בשרת · `; $('#demoRole').value=me.role; $('#demoRole').classList.toggle('hide',!GATE.sw); $('#demoRole').previousElementSibling.classList.toggle('hide',!GATE.sw);
       if(GATE.sw){ const act=S.staff.filter(s=>s.active||s.id===me.staff_id).sort((a,b)=>COLL.compare(a.full_name,b.full_name));
         $('#demoWho').innerHTML=act.map(s=>`<option value="${s.id}">${esc(s.full_name)}</option>`).join(''); $('#demoWho').value=me.staff_id??''; ['#demoWho','#demoWhoL'].forEach(x=>$(x).classList.remove('hide'));
         $('#demoWho').onchange=()=>{ const s=IX.s.get(+$('#demoWho').value); if(!s) return; me.staff_id=s.id; me.name=s.full_name; me.role=ROLE_BY_NAME[s.full_name]||'employee'; $('#demoRole').value=me.role; hAllEmp=false; startApp(); toast(`מתנסה כ: ${s.full_name} – ${ROLE_HE[me.role]}. אפשר לשנות גם את התפקיד ליד.`); }; } }
