@@ -194,6 +194,12 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
       <button class="btn pri" id="gSend" title="שליחת קוד כניסה בן 6 ספרות למייל שלך">שלח לי קוד</button>
       <div class="hint">הקוד נשלח למייל ותקף ל-15 דקות. אחרי הכניסה המחשב הזה נשאר רשום, ולא צריך קוד בכל פעם.</div>
     </div>
+    <div id="gStepD" class="hide">
+      <div class="hint" id="gDInfo"></div>
+      <div class="fld"><input id="gDl" inputmode="numeric" maxlength="6" placeholder="קוד ההורדה מהמייל" autocomplete="one-time-code" title="קוד ההורדה בן 6 הספרות שקיבלת במייל"><button class="x" tabindex="-1" title="נקה">✕</button></div>
+      <button class="btn pri" id="gDlGo" title="אישור קוד ההורדה והמשך להתקנה">אישור והמשך להתקנה</button>
+      <div class="glinks"><a href="javascript:void 0" id="gDlAgain" title="שליחת קוד הורדה חדש">שלח קוד חדש</a> · <a href="javascript:void 0" id="gDlBack" title="חזרה להקלדת כתובת המייל">כתובת אחרת</a></div>
+    </div>
     <div id="gStep2" class="hide">
       <div class="hint" id="gInfo"></div>
       <div class="fld"><input id="gCode" inputmode="numeric" maxlength="6" placeholder="הקוד מהמייל" autocomplete="one-time-code" title="הקוד בן 6 הספרות שקיבלת במייל"><button class="x" tabindex="-1" title="נקה">✕</button></div>
@@ -522,8 +528,8 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
 
 <script>
 /* ================= CONFIG ================= */
-const VERSION = '1.0';
-const VERSION_DATE = '03.12.2026';
+const VERSION = '1.1';
+const VERSION_DATE = '04.12.2026';
 /* תקופת הרצה: נתונים כספיים מושבתים לכל המשתמשים (גם הנהלה וכספים) */
 const FIN_OFF = true;
 const SUPABASE_URL = 'https://wiwdszhdjnzyrbxxakbm.supabase.co';
@@ -1256,7 +1262,7 @@ function startApp(){
   $('#ver').textContent = `גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
   $('#who').textContent = `${me.name} - ${ROLE_HE[me.role]||''}`;
   $('#tabMoney').classList.toggle('hide',!isFin());
-  $('#tabAdmin').classList.toggle('hide',!GATE?.adm);
+  $('#tabAdmin').classList.toggle('hide',!GATE?.perm);
   $('#pNew').classList.toggle('hide',!isFin());
   fillDatalists(); initHours(); initProjects(); initReports(); renderClients(); wireInputs();
   selectProject(curProj); showTab('projects');
@@ -1305,7 +1311,7 @@ async function pmOpen(tok){
   const d=JSON.parse(base); d.entries=full?JSON.parse(ent):(res.ent||[]); PMD=d;
   let mh=null; if(mho){ try{ mh=JSON.parse(mho); }catch(e){} }
   const m=res.me||{};
-  GATE={user:m.name,role:m.role,st:m.st,dept:m.dept,adm:!!m.adm,sw:false,arch:res.arch||[],tok,mp:res.mp||[],hv:res.hv||[],hu:res.hu||[],mh,mr:res.mr||[],pe:res.pe||[],syncAt:res.syncAt||null,mhAt:res.mhAt||null,cur:res.cur||null};
+  GATE={user:m.name,role:m.role,st:m.st,dept:m.dept,adm:!!m.adm,perm:!!(m.adm||res.acl?.perm),fin:res.acl?.fin||'none',sw:false,arch:res.arch||[],tok,mp:res.mp||[],hv:res.hv||[],hu:res.hu||[],mh,mr:res.mr||[],pe:res.pe||[],syncAt:res.syncAt||null,mhAt:res.mhAt||null,cur:res.cur||null};
   return {ok:true};
 }
 const WHY={none:'המחשב הזה לא רשום – יש להיכנס עם קוד מהמייל',blocked:'הגישה שלך לתוכנה חסומה – פנה/י ליובל',renew:'עברו יותר מחודש ויצאה גרסה חדשה – יש להיכנס שוב עם קוד מהמייל'};
@@ -1326,16 +1332,17 @@ async function gate(){
   if(m?.t && note && note===errMsg({})){   /* אין רשת, אבל המחשב רשום – כפתור לניסיון חוזר */
     $('#gSend').textContent='נסה/י שוב'; $('#gSend').onclick=()=>location.reload(); $('#gEmail').disabled=true; await new Promise(()=>{}); }
   let email='', two=false;
-  const step=n=>{ $('#gStep1').classList.toggle('hide',n!==1); $('#gStep2').classList.toggle('hide',n!==2); err(''); msg(''); };
+  const step=n=>{ $('#gStep1').classList.toggle('hide',n!==1); $('#gStep2').classList.toggle('hide',n!==2); $('#gStepD').classList.toggle('hide',n!=='d'); err(''); msg(''); };
   await new Promise(done=>{
     const send=async btn=>{ err(''); msg('');
       email=$('#gEmail').value.trim().toLowerCase();
       if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return err('יש להקליד כתובת מייל תקינה');
       const t=btn.textContent; btn.disabled=true; btn.textContent='שולח…';
       try{ const r=await rpc('pm_start',{p_email:email,p_dev:devId(),p_ua:UA()});
-        if(r.error) err(r.error==='wait'?'נשלחו יותר מדי קודים – נסה/י שוב בעוד שעה':'כתובת המייל לא תקינה');
+        if(r.error==='install'){ await dlSend(); }
+        else if(r.error) err(r.error==='wait'?'נשלחו יותר מדי קודים – נסה/י שוב בעוד שעה':'כתובת המייל לא תקינה');
         else { two=!!r.two; step(2); $('#gCode').value=''; $('#gCode2').value=''; $('#gCode2Row').classList.toggle('hide',!two);
-          $('#gInfo').innerHTML=`אם הכתובת <b dir="ltr">${esc(email)}</b> רשומה במשרד, נשלח אליה עכשיו קוד בן 6 ספרות (תקף ל-15 דקות; המייל מגיע בתוך כמה דקות).`+(two?'<br><b>להרשאת הנהלה או כספים נדרש גם קוד אישור שני</b> – הוא נשלח ליובל, והוא ימסור לך אותו.':'');
+          $('#gInfo').innerHTML=`אם הכתובת <b dir="ltr">${esc(email)}</b> רשומה במשרד, נשלח אליה עכשיו קוד בן 6 ספרות (תקף ל-15 דקות; המייל מגיע בתוך כמה דקות).`+(two?'<br><b>נדרש גם קוד אישור שני</b> – הוא נשלח ליובל, והוא ימסור לך אותו.':'');
           $('#gCode').focus(); }
       }catch(e){ err(errMsg(e)); }
       btn.disabled=false; btn.textContent=t; };
@@ -1350,6 +1357,23 @@ async function gate(){
           finally{ hideBusy(); } }
       }catch(e){ err(errMsg(e)); }
       b.disabled=false; b.textContent='כניסה'; };
+    /* שלב ההורדה: רק מי שרשאי להתקין מקבל קוד; אחרי הקוד המחשב הזה רשאי להתחיל התקנה בשעתיים הקרובות */
+    const dlSend=async()=>{ err(''); msg('');
+      try{ const r=await rpc('pm_dl_start',{p_email:email,p_dev:devId(),p_ua:UA()});
+        if(r.error) return err(r.error==='wait'?'נשלחו יותר מדי קודים – נסה/י שוב בעוד שעה':'כתובת המייל לא תקינה');
+        step('d'); $('#gDl').value='';
+        $('#gDInfo').innerHTML=`<b>הורדת התוכנה</b><br>אם הכתובת <b dir="ltr">${esc(email)}</b> רשאית להתקין את התוכנה, נשלח אליה עכשיו קוד הורדה בן 6 ספרות (תקף ל-15 דקות).<br>אחרי קוד ההורדה יישלחו שני קודי התקנה – אליך וליובל.`;
+        $('#gDl').focus();
+      }catch(e){ err(errMsg(e)); } };
+    const dlGo=async()=>{ err(''); const c=$('#gDl').value.replace(/\D/g,''); if(c.length!==6) return err('הקוד הוא 6 ספרות');
+      const b=$('#gDlGo'); b.disabled=true;
+      try{ const r=await rpc('pm_dl_verify',{p_email:email,p_dev:devId(),p_code:c});
+        if(r.error) err(r.error==='bad'?'הקוד שגוי – בדוק/י ונסה/י שוב':'הקוד כבר לא בתוקף – בקש/י קוד חדש');
+        else { step(1); $('#gEmail').value=email; await send($('#gSend')); }
+      }catch(e){ err(errMsg(e)); }
+      b.disabled=false; };
+    $('#gDlGo').onclick=dlGo; $('#gDl').addEventListener('keydown',e=>{ if(e.key==='Enter') dlGo(); });
+    $('#gDlAgain').onclick=()=>dlSend(); $('#gDlBack').onclick=()=>{ step(1); $('#gEmail').focus(); };
     $('#gSend').onclick=()=>send($('#gSend')); $('#gAgain').onclick=()=>send($('#gAgain'));
     $('#gEmail').addEventListener('keydown',e=>{ if(e.key==='Enter') send($('#gSend')); });
     $('#gGo').onclick=go; ['#gCode','#gCode2'].forEach(x=>$(x).addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }));
@@ -1377,19 +1401,20 @@ function pmWire(db){
     await call('pm_hours_del',{p_token:GATE.tok,p_id:old.pm}); S.entries=S.entries.filter(x=>x.id!==id); };
   ['saveFinance','saveIncr','delIncr'].forEach(k=>db[k]=async()=>RO());
   db.signOut=()=>askModal('<b>יציאה</b><br>היציאה מבטלת את הרישום של המחשב הזה ומוחקת ממנו את הנתונים.<br>בכניסה הבאה יידרש קוד חדש מהמייל.',[
-    {t:'יציאה ומחיקת הרישום',c:'pri',f:async()=>{ const m=lsGet(); lsSet({e:m?.e}); await cacheWipe(); location.reload(); }},{t:'ביטול',f:()=>{}}]);
+    {t:'יציאה ומחיקת הרישום',c:'pri',f:async()=>{ try{ if(GATE?.tok) await rpc('pm_logout',{p_token:GATE.tok}); }catch(e){} const m=lsGet(); lsSet({e:m?.e}); await cacheWipe(); location.reload(); }},{t:'ביטול',f:()=>{}}]);
 }
 /* ================= הרשאות – רק למנהל ההרשאות (השרת בודק בכל פעולה) ================= */
 let ADM=null;
 const A_ROLES=[['management','הנהלה'],['finance','כספים'],['team_lead','ראש צוות'],['employee','עובד']], A_DEPTS=[['buildings','מבנים (הרבסט)'],['infra','תשתיות (מאסטר)']];
-const A_EV={code_sent:'נשלח קוד',code_fail:'קוד שגוי',registered:'מחשב נרשם',device:'מחשב',unknown:'מייל לא מוכר ניסה להירשם',fin_view:'צפייה בכספים',fin_denied:'ניסיון גישה לכספים – נדחה',admin_save:'עדכון הרשאה',admin_revoke:'ביטול מחשב רשום',admin_denied:'ניסיון גישה להרשאות – נדחה',archive:'העברה לארכיון',unarchive:'החזרה מהארכיון',push_harvest:'העברת שעות להרבסט'};
+const A_EV={code_sent:'נשלח קוד',code_fail:'קוד שגוי',registered:'מחשב נרשם',device:'מחשב',unknown:'מייל לא מוכר ניסה להירשם',fin_view:'צפייה בכספים',fin_denied:'ניסיון גישה לכספים – נדחה',admin_save:'עדכון הרשאה',admin_revoke:'ביטול מחשב רשום',admin_denied:'ניסיון גישה להרשאות – נדחה',archive:'העברה לארכיון',unarchive:'החזרה מהארכיון',push_harvest:'העברת שעות להרבסט',logout:'יציאה – המחשב בוטל',fin_rate:'יותר מדי בקשות כספים – נחסם',fin_renew:'כספים – נדרש אימות מחדש',dl_code:'נשלח קוד הורדה',dl_ok:'קוד הורדה אושר',dl_fail:'קוד הורדה שגוי',dl_denied:'בקשת הורדה בלי הרשאה',install_denied:'ניסיון התקנה בלי קוד הורדה'};
+const A_FIN=[['none','—'],['fin','כספים'],['mgr','מנהלים'],['top','הנהלה בכירה']], A_FIN_RANK={none:0,fin:1,mgr:2,top:3};
 async function admCall(op,arg){
   try{ const r=await rpc('pm_admin',{p_token:GATE.tok,p_op:op,p_arg:arg||null});
     if(r.error){ toast({denied:'אין הרשאה',dup:'כתובת המייל כבר רשומה למשתמש אחר',bad:'חסר שם, או שאחד הנתונים לא תקין',self:'אי אפשר לחסום את מנהל ההרשאות או להוריד לו הרשאה'}[r.error]||WHY[r.error]||'הפעולה נכשלה'); return null; }
     return r;
   }catch(e){ toast('אין חיבור לשרת'); return null; }
 }
-async function showAdmin(){ if(!GATE?.adm) return; if(!ADM) $('#aTable').innerHTML='<tbody><tr><td class="empty">טוען מהשרת…</td></tr></tbody>'; const r=await admCall('list'); if(!r) return; ADM=r; renderAdmin(); }
+async function showAdmin(){ if(!GATE?.perm) return; if(!ADM) $('#aTable').innerHTML='<tbody><tr><td class="empty">טוען מהשרת…</td></tr></tbody>'; const r=await admCall('list'); if(!r) return; ADM=r; renderAdmin(); }
 const dtHe=t=>t?new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 function renderAdmin(extra){
   if(!ADM) return;
@@ -1404,18 +1429,23 @@ function renderAdmin(extra){
     <td><select class="aL" title="ראש הצוות של העובד">${sel([['','—'],...leads.filter(l=>l.id!==u.id).map(l=>[l.id,l.name])],u.lead)}</select></td>
     <td class="c"><input type="checkbox" class="aA" title="עובד פעיל"${u.active!==false?' checked':''}></td>
     <td class="c"><input type="checkbox" class="aB" title="חסימת הגישה לתוכנה"${u.blocked?' checked':''}></td>
+    <td><select class="aF" title="מה רואה בכספים: כספים – כל נתוני הכספים; מנהלים – גם רווחיות, עלות עובדים וניצולת; הנהלה בכירה – הכול, כולל יומן הצפייה בכספים">${sel(A_FIN,u.fin||'none')}</select></td>
+    <td class="c"><input type="checkbox" class="aI" title="רשאי להוריד ולהתקין את התוכנה (רק יובל יכול לשנות)"${u.inst||u.adm?' checked':''}${ADM.me_adm&&!u.adm?'':' disabled'}></td>
+    <td class="c"><input type="checkbox" class="aP" title="רשאי לתת ולבטל הרשאות (רק יובל יכול לשנות)"${u.perm||u.adm?' checked':''}${ADM.me_adm&&!u.adm?'':' disabled'}></td>
     <td>${(u.devices||[]).map(d=>`<button class="btn sm" data-rev="${d.id}" title="${esc((d.ua||'').slice(0,120))} · נרשם ${dtHe(d.at)} · גרסה ${esc(d.ver||'')} – לחיצה מבטלת את הרישום של המחשב הזה">${dtHe(d.seen||d.at)} – ביטול</button>`).join(' ')||'<span class="muted">לא נרשם</span>'}</td>
     <td><button class="btn sm pri" data-save title="שמירת השורה בשרת">שמור</button></td></tr>`;
   const list=ADM.users.filter(u=>(all||u.active!==false) && (!q || (u.name||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)));
-  $('#aTable').innerHTML='<thead><tr><th>שם</th><th>מייל</th><th>הרשאה</th><th>אגף</th><th>ראש צוות</th><th>פעיל</th><th>חסום</th><th>מחשבים רשומים (כניסה אחרונה)</th><th></th></tr></thead><tbody>'+(extra?row({}):'')+list.map(row).join('')+'</tbody>';
+  $('#aTable').innerHTML='<thead><tr><th>שם</th><th>מייל</th><th>הרשאה</th><th>אגף</th><th>ראש צוות</th><th>פעיל</th><th>חסום</th><th>כספים</th><th>מתקין</th><th>נותן הרשאות</th><th>מחשבים רשומים (כניסה אחרונה)</th><th></th></tr></thead><tbody>'+(extra?row({}):'')+list.map(row).join('')+'</tbody>';
   $('#aCount').textContent=`· ${list.length} משתמשים · ${ADM.users.filter(u=>u.active!==false&&!u.email).length} פעילים בלי מייל (לא יכולים להירשם)`;
   $$('#aTable tbody tr').forEach(tr=>{
     tr.querySelectorAll('input,select').forEach(i=>i.addEventListener('change',()=>tr.classList.add('chg')));
     tr.querySelector('[data-save]').onclick=async()=>{ const g=c=>tr.querySelector(c);
-      const arg={id:tr.dataset.u||null,name:g('.aN').value.trim(),email:g('.aE').value.trim().toLowerCase(),role:g('.aR').value,dept:g('.aD').value,lead:g('.aL').value||null,active:g('.aA').checked,blocked:g('.aB').checked};
+      const arg={id:tr.dataset.u||null,name:g('.aN').value.trim(),email:g('.aE').value.trim().toLowerCase(),role:g('.aR').value,dept:g('.aD').value,lead:g('.aL').value||null,active:g('.aA').checked,blocked:g('.aB').checked,fin:g('.aF').value,perm:g('.aP').checked,inst:g('.aI').checked};
       const cur=ADM.users.find(u=>String(u.id)===tr.dataset.u); if(cur?.mp_name) arg.mp_name=cur.mp_name;
-      if(['management','finance'].includes(arg.role) && cur?.role!==arg.role){
-        const ok=await new Promise(res=>askModal(`<b>הרשאת ${arg.role==='finance'?'כספים':'הנהלה'}</b><br>לתת ל-${esc(arg.name)} הרשאה שרואה הכול, כולל כספים?`,[{t:'כן, לתת',c:'pri',f:()=>res(true)},{t:'ביטול',f:()=>res(false)}])); if(!ok) return; }
+      if(A_FIN_RANK[arg.fin]>A_FIN_RANK[cur?.fin||'none']){
+        const ok=await new Promise(res=>askModal(`<b>הרשאת כספים: ${esc(A_FIN.find(x=>x[0]===arg.fin)[1])}</b><br>לתת ל-${esc(arg.name)} גישה לנתוני הכספים? המחשבים שלו יתבטלו והוא יירשם מחדש עם קוד שני.${ADM.me_adm?'':' יובל יקבל על כך מייל.'}`,[{t:'כן, לתת',c:'pri',f:()=>res(true)},{t:'ביטול',f:()=>res(false)}])); if(!ok) return; }
+      else if(['management','finance'].includes(arg.role) && cur?.role!==arg.role){
+        const ok=await new Promise(res=>askModal(`<b>הרשאת ${arg.role==='finance'?'כספים':'הנהלה'}</b><br>לתת ל-${esc(arg.name)} הרשאה שרואה את כל הפרויקטים והשעות? (הכספים נקבעים בעמודה "כספים")`,[{t:'כן, לתת',c:'pri',f:()=>res(true)},{t:'ביטול',f:()=>res(false)}])); if(!ok) return; }
       const r=await admCall('save',arg); if(!r) return; toast('נשמר'); showAdmin(); };
     tr.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>askModal('<b>ביטול מחשב רשום</b><br>המשתמש יידרש לקוד חדש מהמייל כדי להיכנס מהמחשב הזה.',[
       {t:'בטל את הרישום',c:'pri',f:async()=>{ const r=await admCall('revoke',{device:+b.dataset.rev}); if(r){ toast('הרישום בוטל'); showAdmin(); } }},{t:'ביטול',f:()=>{}}]));
