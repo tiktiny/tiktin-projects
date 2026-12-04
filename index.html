@@ -512,8 +512,8 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
 <script id="trialCfg" type="application/json">{"users": ["ערבה", "ליטל", "שרית", "חגית", "יובל", "אמיר", "נדב", "לירז", "אורטל", "מורן", "קובי", "שלי"]}</script>
 <script>
 /* ================= CONFIG ================= */
-const VERSION = '0.36';
-const VERSION_DATE = '02.12.2026';
+const VERSION = '0.37';
+const VERSION_DATE = '04.12.2026';
 /* תקופת הרצה: נתונים כספיים מושבתים לכל המשתמשים (גם הנהלה וכספים) */
 const FIN_OFF = true;
 const SUPABASE_URL = 'https://wiwdszhdjnzyrbxxakbm.supabase.co';
@@ -1242,7 +1242,7 @@ function buildTeamFromEntries(){ S.team=new Map(); const addT=(p,s)=>{ if(!p||!s
 function startApp(){
   if(!S.team) buildTeamFromEntries();
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
-  $('#ver').textContent = `גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+  $('#ver').textContent=`גרסת אפליקציה ${VERSION} · עודכן ${VERSION_DATE}`;
   $('#who').textContent = `${me.name} - ${ROLE_HE[me.role]||''}`;
   $('#tabMoney').classList.toggle('hide',!isFin());
   $('#pNew').classList.toggle('hide',!isFin());
@@ -1255,7 +1255,7 @@ function startApp(){
     if(p){ selectProject(p); showTab('card'); } else toast('פרויקט '+isoQ+' לא נמצא ברשימת הפרויקטים'); }
 }
 $('#btnOut').onclick=()=>DB.signOut();
-$('#loginVer').textContent = `גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+$('#loginVer').textContent=`גרסת אפליקציה ${VERSION} · עודכן ${VERSION_DATE}`;
 wireInputs();
 
 /* ================= גרסת התנסות: הקוד ב-GitHub, הנתונים מוצפנים בשרת, סיסמה אישית, רישום כניסות בשרת ================= */
@@ -1332,7 +1332,7 @@ async function gate(){
     try{ const r=await gateResume(m); if(r.ok) return; }catch(e){ if(e.status) lsSet({n:m.n}); }
     hideBusy();
   } else if(m?.t){ lsSet({n:m.n}); }
-  $('#gateVer').textContent=`גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+  $('#gateVer').textContent=`גרסת אפליקציה ${VERSION} · עודכן ${VERSION_DATE}`;
   $('#gateUser').innerHTML='<option value="">מי נכנס/ת?</option>'+TRIAL.users.map(u=>`<option>${esc(u)}</option>`).join('');
   if(m?.n) $('#gateUser').value=m.n;
   const remT=()=>{ const y=$('#gateUser').value==='יובל'; $('#gateRemT').textContent=y?'ל-10 ימים':'ל-20 שעות'; $('#gateRem').parentElement.title=`במחשב הזה התוכנה תיפתח בלי סיסמה במשך ${y?'10 ימים':'20 שעות'} מרגע הכניסה`; };

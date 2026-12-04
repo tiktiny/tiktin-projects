@@ -7,10 +7,10 @@
 <script>/* אבטחה: האפליקציה לא נטענת בתוך מסגרת של אתר אחר */ if(window.top!==window.self){ document.documentElement.style.display="none"; try{ window.top.location.replace(window.self.location.href); }catch(e){} }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PROJECTS · טיקטין</title>
-<link rel="icon" href="icon-192.png?v=1.4">
+<link rel="icon" href="icon-192.png?v=1.5">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ffffff">
-<link rel="apple-touch-icon" href="icon-192.png?v=1.4">
+<link rel="apple-touch-icon" href="icon-192.png?v=1.5">
 <style>
 :root{
   --red:#d42a2f; --red-d:#a81f24; --orange:#f07a22;
@@ -528,7 +528,7 @@ details.more summary{cursor:pointer;color:var(--muted);font-size:12px;margin:4px
 
 <script>
 /* ================= CONFIG ================= */
-const VERSION = '1.4';
+const VERSION = '1.5';
 const VERSION_DATE = '04.12.2026';
 /* תקופת הרצה: נתונים כספיים מושבתים לכל המשתמשים (גם הנהלה וכספים) */
 const FIN_OFF = true;
@@ -1259,7 +1259,7 @@ function buildTeamFromEntries(){ S.team=new Map(); const addT=(p,s)=>{ if(!p||!s
 function startApp(){
   if(!S.team) buildTeamFromEntries();
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
-  $('#ver').textContent = `גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+  $('#ver').textContent=`גרסת תוכנה ${VERSION} · עודכן ${VERSION_DATE}`;
   $('#who').textContent = `${me.name} - ${ROLE_HE[me.role]||''}`;
   $('#tabMoney').classList.toggle('hide',!isFin());
   $('#tabAdmin').classList.toggle('hide',!GATE?.perm);
@@ -1273,7 +1273,7 @@ function startApp(){
     if(p){ selectProject(p); showTab('card'); } else toast('פרויקט '+isoQ+' לא נמצא ברשימת הפרויקטים'); }
 }
 $('#btnOut').onclick=()=>DB.signOut();
-$('#loginVer').textContent = `גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+$('#loginVer').textContent=`גרסת תוכנה ${VERSION} · עודכן ${VERSION_DATE}`;
 wireInputs();
 
 /* ================= כניסה: רישום המחשב בקוד שנשלח למייל; הנתונים מגיעים מהשרת לפי ההרשאה ================= */
@@ -1324,7 +1324,7 @@ async function gate(){
     catch(e){ note=errMsg(e); }
     hideBusy();
   }
-  $('#gateVer').textContent=`גרסה ${VERSION} · עודכן ${VERSION_DATE}`;
+  $('#gateVer').textContent=`גרסת תוכנה ${VERSION} · עודכן ${VERSION_DATE}`;
   if(m?.e) $('#gEmail').value=m.e;
   $('#gate').classList.remove('hide'); $('#gEmail').focus();
   const err=t=>{ $('#gateErr').textContent=t; }, msg=t=>{ $('#gateMsg').textContent=t; };
